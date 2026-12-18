@@ -1,0 +1,553 @@
+name: Build VoltNet APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths: [".github/workflows/build.yml"]
+
+permissions:
+  contents: write
+
+env:
+  # ⚠️ فقط همین یک خط رو عوض کن: آدرس دامنه‌ی Railway ربات خودت
+  SERVER_URL: "https://volt1-production.up.railway.app"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create project files
+        run: |
+            cat > settings.gradle <<'EOF_FILE'
+            pluginManagement {
+                repositories {
+                    google()
+                    mavenCentral()
+                    gradlePluginPortal()
+                }
+            }
+            dependencyResolutionManagement {
+                repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+                repositories {
+                    google()
+                    mavenCentral()
+                }
+            }
+            rootProject.name = "VoltNetApp"
+            include ':app'
+            EOF_FILE
+            cat > build.gradle <<'EOF_FILE'
+            plugins {
+                id 'com.android.application' version '8.5.2' apply false
+            }
+            EOF_FILE
+            cat > gradle.properties <<'EOF_FILE'
+            org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8
+            android.useAndroidX=false
+            android.nonTransitiveRClass=true
+            EOF_FILE
+            mkdir -p app
+            cat > app/build.gradle <<'EOF_FILE'
+            plugins {
+                id 'com.android.application'
+            }
+
+            android {
+                namespace 'com.voltnet.app'
+                compileSdk 34
+
+                defaultConfig {
+                    applicationId "com.voltnet.app"
+                    minSdk 24
+                    targetSdk 34
+                    versionCode 1
+                    versionName "1.0"
+                }
+
+                compileOptions {
+                    sourceCompatibility JavaVersion.VERSION_17
+                    targetCompatibility JavaVersion.VERSION_17
+                }
+            }
+            EOF_FILE
+            mkdir -p app/src/main
+            cat > app/src/main/AndroidManifest.xml <<'EOF_FILE'
+            <?xml version="1.0" encoding="utf-8"?>
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+                <uses-permission android:name="android.permission.INTERNET" />
+
+                <application
+                    android:allowBackup="false"
+                    android:icon="@drawable/ic_launcher"
+                    android:label="VoltNet"
+                    android:usesCleartextTraffic="true"
+                    android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                    <activity
+                        android:name=".MainActivity"
+                        android:exported="true"
+                        android:configChanges="orientation|screenSize|keyboardHidden">
+                        <intent-filter>
+                            <action android:name="android.intent.action.MAIN" />
+                            <category android:name="android.intent.category.LAUNCHER" />
+                        </intent-filter>
+                    </activity>
+                </application>
+            </manifest>
+            EOF_FILE
+            mkdir -p app/src/main/java/com/voltnet/app
+            cat > app/src/main/java/com/voltnet/app/MainActivity.java <<'EOF_FILE'
+            package com.voltnet.app;
+
+            import android.app.Activity;
+            import android.graphics.Color;
+            import android.os.Bundle;
+            import android.webkit.WebSettings;
+            import android.webkit.WebView;
+            import android.webkit.WebViewClient;
+
+            public class MainActivity extends Activity {
+                private WebView web;
+
+                @Override
+                protected void onCreate(Bundle savedInstanceState) {
+                    super.onCreate(savedInstanceState);
+                    int bg = Color.parseColor("#07090f");
+                    getWindow().setStatusBarColor(bg);
+                    getWindow().setNavigationBarColor(bg);
+
+                    web = new WebView(this);
+                    web.setBackgroundColor(bg);
+                    setContentView(web);
+
+                    WebSettings s = web.getSettings();
+                    s.setJavaScriptEnabled(true);
+                    s.setDomStorageEnabled(true);
+                    web.setWebViewClient(new WebViewClient());
+                    if (savedInstanceState == null) {
+                        web.loadUrl("file:///android_asset/index.html");
+                    } else {
+                        web.restoreState(savedInstanceState);
+                    }
+                }
+
+                @Override
+                protected void onSaveInstanceState(Bundle outState) {
+                    super.onSaveInstanceState(outState);
+                    web.saveState(outState);
+                }
+
+                @Override
+                public void onBackPressed() {
+                    if (web.canGoBack()) {
+                        web.goBack();
+                    } else {
+                        super.onBackPressed();
+                    }
+                }
+            }
+            EOF_FILE
+            mkdir -p app/src/main/res/drawable
+            cat > app/src/main/res/drawable/ic_launcher.xml <<'EOF_FILE'
+            <?xml version="1.0" encoding="utf-8"?>
+            <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                android:width="108dp"
+                android:height="108dp"
+                android:viewportWidth="108"
+                android:viewportHeight="108">
+                <path android:fillColor="#07090F" android:pathData="M0,0h108v108h-108z" />
+                <path android:fillColor="#38BDF8" android:pathData="M60,20 L38,58 L52,58 L46,88 L72,48 L57,48 Z" />
+            </vector>
+            EOF_FILE
+            mkdir -p app/src/main/assets
+            cat > app/src/main/assets/index.html <<'EOF_FILE'
+            <!DOCTYPE html>
+            <html lang="fa" dir="rtl">
+            <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+            <title>VoltNet</title>
+            <style>
+            :root{--bg:#07090f;--card:#111727;--bd:rgba(56,189,248,.22);--tx:#f1f5f9;--mu:#94a3b8;--ac:#38bdf8;--ok:#22c55e;--er:#f87171;--grad:linear-gradient(135deg,#0369a1,#7e22ce)}
+            *{box-sizing:border-box;font-family:Vazirmatn,system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}
+            body{margin:0;background:radial-gradient(circle at 100% 0,rgba(168,85,247,.2),transparent 45%),radial-gradient(circle at 0 0,rgba(56,189,248,.2),transparent 45%),var(--bg);background-attachment:fixed;color:var(--tx);min-height:100vh}
+            .hide{display:none!important}
+            .pad{padding:0 18px 96px}
+            header.top{display:flex;align-items:center;justify-content:space-between;padding:22px 18px 12px}
+            h1{margin:0;font-size:24px;font-weight:800}
+            .sub{font-size:13px;color:var(--mu);margin-top:2px}
+            .card{background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-bottom:12px}
+            .card h2{margin:0;font-size:15px;font-weight:800}
+            .hint{font-size:12px;color:var(--mu);margin:6px 0 10px;line-height:1.7}
+            label{display:block;font-size:12px;color:var(--mu);margin:10px 0 6px}
+            input{width:100%;height:48px;background:#020617;color:var(--tx);border:1px solid rgba(148,163,184,.35);border-radius:14px;padding:0 14px;font-size:15px}
+            button{font-family:inherit;color:var(--tx)}
+            .btn{width:100%;height:50px;border:0;border-radius:14px;background:var(--grad);color:#fff;font-size:15px;font-weight:800;margin-top:14px}
+            .btn:disabled{opacity:.6}
+            .btn.out{background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.5);color:var(--er)}
+            .row{display:flex;align-items:center;gap:12px}
+            .fl{flex:1;min-width:0}
+            .sw{flex:none;position:relative;width:52px;height:30px;border-radius:99px;border:0;padding:0;background:#334155;transition:background .15s}
+            .sw i{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:all .15s}
+            .sw[aria-checked=true]{background:var(--ac)}
+            .sw[aria-checked=true] i{right:auto;left:3px}
+            .sw:disabled{opacity:.5}
+            .feat{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid rgba(148,163,184,.14)}
+            .feat .ic{flex:none;width:40px;height:40px;border-radius:12px;background:rgba(56,189,248,.12);display:flex;align-items:center;justify-content:center;font-size:19px}
+            .feat b{font-size:14px;font-weight:600;display:block}
+            .feat small{font-size:12px;color:var(--mu);line-height:1.6}
+            .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+            .st{background:#0b1222;border-radius:16px;padding:14px}
+            .st .k{font-size:12px;color:var(--mu)}
+            .st .v{font-size:22px;font-weight:800;margin-top:8px}
+            .chips{display:flex;flex-wrap:wrap;gap:8px}
+            .chip{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid rgba(148,163,184,.3);background:#0b1222;font-size:14px;font-weight:600}
+            .chip[aria-pressed=true]{border-color:var(--ac);background:rgba(56,189,248,.16)}
+            .bar{height:8px;border-radius:99px;background:#1e293b;margin-top:14px;overflow:hidden}
+            .bar>div{height:100%;border-radius:99px;background:var(--grad)}
+            .pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;font-size:12px;font-weight:600}
+            .pill.on{background:rgba(34,197,94,.14);color:var(--ok);border:1px solid rgba(34,197,94,.4)}
+            .pill.off{background:rgba(148,163,184,.14);color:var(--mu);border:1px solid rgba(148,163,184,.3)}
+            .pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+            .task b{font-size:15px}
+            .tag{font-size:11px;padding:3px 8px;border-radius:99px;margin-right:8px}
+            .tag.on{color:var(--ok);background:rgba(34,197,94,.14)}.tag.off{color:var(--mu);background:rgba(148,163,184,.14)}
+            .del{flex:none;width:44px;height:44px;border-radius:12px;border:0;background:rgba(248,113,113,.14);color:var(--er);font-size:18px}
+            .line{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid rgba(148,163,184,.14);font-size:14px}
+            .line span:first-child{color:var(--mu)}
+            nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:rgba(10,14,26,.97);border-top:1px solid var(--bd)}
+            nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:68px;min-height:48px;justify-content:center;border-radius:14px;color:var(--mu);font-size:12px;font-weight:600}
+            nav button span.i{font-size:20px}
+            nav button.on{color:var(--ac);background:rgba(56,189,248,.14);font-weight:800}
+            #toast{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);background:#0f172a;border:1px solid var(--ac);padding:10px 16px;border-radius:12px;font-size:13px;display:none;z-index:9;max-width:90%;text-align:center}
+            #loading{position:fixed;inset:0;background:rgba(7,9,15,.7);display:none;align-items:center;justify-content:center;z-index:8;font-size:14px}
+            .logo{width:92px;height:92px;border-radius:28px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:44px;box-shadow:0 0 60px rgba(56,189,248,.45);margin:0 auto 16px}
+            #err{color:var(--er);font-size:13px;min-height:20px;margin-top:10px;text-align:center}
+            </style>
+            </head>
+            <body>
+
+            <div id="login" class="pad" style="padding-top:12vh">
+              <div style="text-align:center;margin-bottom:26px">
+                <div class="logo">⚡</div>
+                <h1 style="font-size:32px">VoltNet</h1>
+                <div class="sub">سلف تلگرامت رو از همین‌جا کنترل کن</div>
+              </div>
+              <div class="card">
+                <div id="srvBox" class="hide"><label for="srv">آدرس سرور</label><input id="srv" dir="ltr" autocapitalize="off" placeholder="https://..."></div>
+                <label for="key" style="color:var(--tx);font-weight:600;font-size:13px">کلید اندروید</label>
+                <input id="key" dir="ltr" autocapitalize="off" autocomplete="off" placeholder="کلیدت رو اینجا بچسبون">
+                <button class="btn" id="btnLogin" data-act="login">ورود</button>
+                <div id="err"></div>
+                <div class="hint" style="text-align:center">کلید رو از ربات با دستور <span dir="ltr" style="color:var(--ac)">/appkey</span> می‌گیری</div>
+              </div>
+            </div>
+
+            <div id="app" class="hide">
+              <section id="t-home">
+                <header class="top"><div><h1>سلام</h1><div class="sub" id="hSub">-</div></div><span id="hPill" class="pill off"><i></i>-</span></header>
+                <div class="pad">
+                  <div class="card">
+                    <div class="row"><span style="width:48px;height:48px;border-radius:16px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:22px">⚡</span>
+                    <div class="fl"><div class="sub" style="margin:0">اشتراک باقی‌مانده</div><div style="font-size:22px;font-weight:800" id="hLeft">-</div></div></div>
+                    <div class="bar"><div id="hBar" style="width:0"></div></div>
+                  </div>
+                  <div class="grid">
+                    <div class="st"><div class="k">🪙 موجودی سکه</div><div class="v" id="hCoins">-</div></div>
+                    <div class="st"><div class="k">🔁 کارهای فعال</div><div class="v" id="hTasks">-</div></div>
+                    <div class="st"><div class="k">🕒 ساعت کنار اسم</div><div class="v" id="hClock">-</div></div>
+                    <div class="st"><div class="k">🌙 حالت شب</div><div class="v" id="hNight">-</div></div>
+                  </div>
+                  <div class="card"><h2>دسترسی سریع</h2>
+                    <div class="feat"><span class="ic">🕒</span><div class="fl"><b>ساعت کنار فامیلی</b><small>نمایش ساعت تهران کنار اسمت</small></div><button class="sw" data-act="clockSw" id="qClock" role="switch" aria-label="ساعت" aria-checked="false"><i></i></button></div>
+                    <div class="feat"><span class="ic">😴</span><div class="fl"><b>منشی خودکار (AFK)</b><small>جواب خودکار وقتی نیستی</small></div><button class="sw" data-act="afkSw" id="qAfk" role="switch" aria-label="منشی" aria-checked="false"><i></i></button></div>
+                  </div>
+                </div>
+              </section>
+
+              <section id="t-ctrl" class="hide">
+                <header class="top"><div><h1>کنترل</h1><div class="sub">ساعت، منشی و قابلیت‌ها</div></div></header>
+                <div class="pad">
+                  <div class="card">
+                    <div class="row"><h2 class="fl">ساعت کنار فامیلی</h2><button class="sw" data-act="clockSw" id="cClock" role="switch" aria-label="ساعت" aria-checked="false"><i></i></button></div>
+                    <div class="hint">فونت ساعت رو انتخاب کن</div>
+                    <div class="chips" id="fonts"></div>
+                  </div>
+                  <div class="card">
+                    <div class="row"><h2 class="fl">منشی خودکار (AFK)</h2><button class="sw" data-act="afkSw" id="cAfk" role="switch" aria-label="منشی" aria-checked="false"><i></i></button></div>
+                    <label for="afkText">متنی که به پیوی‌ها جواب داده می‌شه</label>
+                    <input id="afkText" placeholder="مثلاً: الان خوابم، بعداً جواب می‌دم">
+                    <div class="hint">متن رو بنویس و بعد منشی رو روشن کن. اگه از قبل روشنه، برای عوض کردن متن خاموش و دوباره روشنش کن.</div>
+                  </div>
+                  <div class="card"><h2>قابلیت‌ها</h2><div id="feats"></div></div>
+                </div>
+              </section>
+
+              <section id="t-auto" class="hide">
+                <header class="top"><div><h1>کارهای خودکار</h1><div class="sub">ارسال زمان‌بندی‌شده به گروه‌ها</div></div></header>
+                <div class="pad">
+                  <div id="tasks"></div>
+                  <div class="card"><h2>کار جدید</h2>
+                    <label for="aName">اسم کوتاه</label><input id="aName" dir="ltr" autocapitalize="off" placeholder="مثلاً fish">
+                    <label for="aText">متن یا دستور</label><input id="aText" dir="ltr" placeholder="مثلاً /fish">
+                    <label for="aEvery">هر چند ثانیه (حداقل ۶۰)</label><input id="aEvery" type="number" inputmode="numeric" value="600">
+                    <label for="aChat">گروه یا چت</label><input id="aChat" dir="ltr" autocapitalize="off" placeholder="@یوزرنیم یا آیدی عددی">
+                    <button class="btn" data-act="addTask">ذخیره و روشن کردن</button>
+                  </div>
+                </div>
+              </section>
+
+              <section id="t-acc" class="hide">
+                <header class="top"><div><h1>حساب</h1></div></header>
+                <div class="pad">
+                  <div class="card"><div class="row"><span id="aAv" style="width:64px;height:64px;border-radius:20px;background:var(--grad);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800">؟</span>
+                    <div><div id="aName2" style="font-size:18px;font-weight:800">-</div><div id="aUser" dir="ltr" class="sub" style="text-align:right">-</div></div></div></div>
+                  <div class="card"><h2>وضعیت</h2>
+                    <div class="line"><span>اشتراک</span><b id="aSub">-</b></div>
+                    <div class="line"><span>موجودی سکه</span><b id="aCoins">-</b></div>
+                    <div class="line"><span>اتصال به سرور</span><b id="aConn" style="color:var(--ok)">برقرار</b></div>
+                    <div class="line"><span>وضعیت سلف</span><b id="aSelf" style="color:var(--ok)">روشن</b></div>
+                  </div>
+                  <button class="btn" style="background:#1e293b;border:1px solid var(--bd)" data-act="reload">🔄 تازه‌سازی از سرور</button>
+                  <button class="btn out" data-act="logout">خروج از حساب</button>
+                  <div class="sub" style="text-align:center;margin-top:14px">نسخه ۱٫۰</div>
+                </div>
+              </section>
+
+              <nav>
+                <button data-act="tab" data-arg="home" class="on"><span class="i">🏠</span>خانه</button>
+                <button data-act="tab" data-arg="ctrl"><span class="i">🎛</span>کنترل</button>
+                <button data-act="tab" data-arg="auto"><span class="i">🔁</span>خودکار</button>
+                <button data-act="tab" data-arg="acc"><span class="i">👤</span>حساب</button>
+              </nav>
+            </div>
+
+            <div id="loading">در حال ارتباط با سرور…</div>
+            <div id="toast"></div>
+
+            <script>
+            var BAKED = "__SERVER_URL__";
+            var HAS_BAKED = /^https?:\/\//.test(BAKED);
+            var S = {server:"", key:"", d:null, font:1, busy:false};
+            var FEATS=[
+             ["ghost","👻","حالت روح","خوندن پیام بدون تیک دوم"],
+             ["antispam_pv","🛡","ضداسپم پیوی","اخطار و بلاک خودکار لینک و پیام رگباری"],
+             ["night_mode","🌙","حالت شب","جواب خودکار تو ساعت استراحت"],
+             ["save_sd","🔥","ذخیره بمبی","ذخیره عکس و ویدیوی تایم‌دار"]
+            ];
+            var DIG={1:"0123456789",2:seq(0x1D7CE),3:seq(0x1D7D8),4:seq(0x1D7E2),5:seq(0x1D7EC),6:seq(0x1D7F6),7:seq(0xFF10),8:seq(0x06F0),9:"⓪①②③④⑤⑥⑦⑧⑨",10:seq(0x2080),11:"⁰¹²³⁴⁵⁶⁷⁸⁹"};
+            function seq(s){var a=[];for(var i=0;i<10;i++)a.push(String.fromCodePoint(s+i));return a;}
+            function fmt(n,t){var d=DIG[n],o="",chars=Array.from(t);for(var i=0;i<chars.length;i++){var c=chars[i];o+=/\d/.test(c)?Array.from(d)[+c]||d[+c]:c;}return o;}
+            function $(id){return document.getElementById(id);}
+            function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+            function fa(n){try{return Number(n).toLocaleString("fa-IR");}catch(e){return String(n);}}
+            function toast(m){var t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(window._t);window._t=setTimeout(function(){t.style.display="none";},2800);}
+            function store(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v);}catch(e){}return "";}
+            function fixServer(u){u=(u||"").trim().replace(/\/+$/,"");if(u&&!/^https?:\/\//i.test(u))u="https://"+u;return u;}
+            function errText(st,d){
+              if(st===401)return "کلید اشتباهه یا کلید اندروید فعلاً غیرفعاله";
+              if(st===402)return "اشتراکت تموم شده";
+              if(st===404)return "سلفت روشن نیست؛ تو ربات /login بزن";
+              return (d&&(d.message||d.error))||("خطای سرور ("+st+")");
+            }
+            async function api(path,body){
+              var r;
+              try{r=await fetch(S.server+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({key:S.key},body||{}))});}
+              catch(e){throw new Error("به سرور وصل نشد. اینترنت رو چک کن.");}
+              var d={};try{d=await r.json();}catch(e){}
+              if(!r.ok)throw new Error(errText(r.status,d));
+              return d;
+            }
+
+            /* ---------- login ---------- */
+            async function login(){
+              S.server=HAS_BAKED?BAKED:fixServer($("srv").value);
+              S.key=$("key").value.trim();
+              $("err").textContent="";
+              if(!S.server||!S.key){$("err").textContent="کلید رو وارد کن";return;}
+              var b=$("btnLogin");b.disabled=true;b.textContent="در حال بررسی…";
+              try{
+                var d=await api("/api/app/login");   // سرور خودش کلید و اشتراک رو چک می‌کنه
+                S.d=d;
+                if(!HAS_BAKED)store("srv",S.server);
+                store("key",S.key);
+                $("login").classList.add("hide");$("app").classList.remove("hide");
+                render();startPoll();
+              }catch(e){$("err").textContent=e.message;}
+              b.disabled=false;b.textContent="ورود";
+            }
+            function logout(){
+              store("key",null);stopPoll();S.d=null;
+              $("app").classList.add("hide");$("login").classList.remove("hide");$("key").value="";
+            }
+            var poll=null;
+            function startPoll(){stopPoll();poll=setInterval(function(){if(!S.busy)refresh(true);},20000);}
+            function stopPoll(){if(poll)clearInterval(poll);poll=null;}
+            async function refresh(quiet){
+              try{S.d=await api("/api/app/login");render();return true;}
+              catch(e){
+                if(/کلید اشتباهه|اشتراکت تموم/.test(e.message)){logout();$("err").textContent=e.message;}
+                else if(!quiet)toast(e.message);
+                $("aConn").textContent="قطع";$("aConn").style.color="var(--er)";
+                return false;
+              }
+            }
+            document.addEventListener("visibilitychange",function(){if(!document.hidden&&S.d)refresh(true);});
+
+            /* ---------- render (همیشه از روی جواب واقعی سرور) ---------- */
+            function setSw(id,on){var e=$(id);if(e)e.setAttribute("aria-checked",on?"true":"false");}
+            function featOn(d,k){if(k==="night_mode")return !!(d.night_mode&&d.night_mode.enabled);if(k==="ghost")return !!d.ghost_mode;return !!d[k];}
+            function render(){
+              var d=S.d||{};
+              var tasks=d.tasks||{},keys=Object.keys(tasks);
+              var active=keys.filter(function(k){return tasks[k].enabled;}).length;
+              var clockOn=!!(d.clock&&d.clock.enabled);
+              var nm=((d.first_name||"")+" "+(d.last_name||"")).replace(/\s*🕒.*$/,"").trim();
+              var unlimited=d.coins>1e9;
+              $("hSub").textContent=nm||"-";
+              var p=$("hPill");p.className="pill on";p.innerHTML="<i></i>سلف روشنه";
+              $("hLeft").textContent=d.sub_left||"-";
+              var m=/^(\d+) روز/.exec(d.sub_left||"");$("hBar").style.width=(m?Math.min(100,Math.round(+m[1]/30*100)):(/نامحدود/.test(d.sub_left||"")?100:6))+"%";
+              $("hCoins").textContent=unlimited?"نامحدود":fa(d.coins||0);
+              $("hTasks").textContent=fa(active);
+              $("hClock").textContent=clockOn?"روشن":"خاموش";
+              $("hNight").textContent=(d.night_mode&&d.night_mode.enabled)?"روشن":"خاموش";
+              setSw("qClock",clockOn);setSw("cClock",clockOn);
+              setSw("qAfk",!!d.afk);setSw("cAfk",!!d.afk);
+              if(d.afk&&d.afk_text)$("afkText").value=d.afk_text;
+              if(d.clock&&d.clock.font)S.font=+d.clock.font;
+              var now=new Date(),tm=("0"+now.getHours()).slice(-2)+":"+("0"+now.getMinutes()).slice(-2);
+              var h="";for(var i=1;i<=11;i++)h+='<button class="chip" dir="ltr" data-act="font" data-arg="'+i+'" aria-pressed="'+(S.font===i)+'">'+esc(fmt(i,tm))+'</button>';
+              $("fonts").innerHTML=h;
+              $("feats").innerHTML=FEATS.map(function(f){
+                return '<div class="feat"><span class="ic">'+f[1]+'</span><div class="fl"><b>'+f[2]+'</b><small>'+f[3]+'</small></div><button class="sw" role="switch" aria-label="'+f[2]+'" aria-checked="'+featOn(d,f[0])+'" data-act="feat" data-arg="'+f[0]+'"><i></i></button></div>';
+              }).join("");
+              $("tasks").innerHTML=keys.length?keys.map(function(k){
+                var t=tasks[k];
+                return '<div class="card task"><div class="row"><div class="fl"><div><b dir="ltr">'+esc(k)+'</b><span class="tag '+(t.enabled?"on":"off")+'">'+(t.enabled?"فعال":"خاموش")+'</span></div>'+
+                 '<div dir="ltr" style="font-size:13px;color:var(--ac);margin-top:6px;text-align:right">'+esc(t.text)+'</div>'+
+                 '<div class="sub">هر '+fa(t.every)+' ثانیه'+(t.chat?' · '+esc(t.chat):' · چت تنظیم نشده')+'</div></div>'+
+                 '<button class="sw" role="switch" aria-label="کار '+esc(k)+'" aria-checked="'+!!t.enabled+'" data-act="taskTog" data-arg="'+esc(k)+'"><i></i></button>'+
+                 '<button class="del" aria-label="حذف '+esc(k)+'" data-act="taskDel" data-arg="'+esc(k)+'">🗑</button></div></div>';
+              }).join(""):'<div class="card"><div class="sub" style="text-align:center">هنوز کاری ثبت نشده</div></div>';
+              $("aAv").textContent=(nm||"؟").charAt(0);
+              $("aName2").textContent=nm||"-";
+              $("aUser").textContent=d.username?"@"+d.username:"-";
+              $("aSub").textContent=d.sub_left||"-";
+              $("aCoins").textContent=unlimited?"نامحدود":fa(d.coins||0)+" سکه";
+              $("aConn").textContent="برقرار";$("aConn").style.color="var(--ok)";
+            }
+
+            /* ---------- actions: بعد از هر کار، وضعیت واقعی از سرور خونده می‌شه ---------- */
+            async function act(call,check,okMsg){
+              if(S.busy)return;
+              S.busy=true;$("loading").style.display="flex";
+              try{
+                await call();
+                var ok=await refresh(false);
+                if(ok){
+                  if(check&&!check(S.d))toast("سرور این تغییر رو اعمال نکرد");
+                  else if(okMsg)toast(okMsg);
+                }
+              }catch(e){toast(e.message);await refresh(true);}
+              S.busy=false;$("loading").style.display="none";
+            }
+            var ACTS={
+              login:login,logout:logout,
+              reload:function(){act(function(){return Promise.resolve();},null,"به‌روز شد ✅");},
+              tab:function(n){tab(n);},
+              clockSw:function(){
+                var want=!(S.d.clock&&S.d.clock.enabled);
+                act(function(){return api("/api/app/clock",{enabled:want,font:S.font});},function(d){return !!(d.clock&&d.clock.enabled)===want;},want?"ساعت روشن شد ✅":"ساعت خاموش شد ✅");
+              },
+              font:function(n){
+                S.font=+n;
+                if(S.d.clock&&S.d.clock.enabled){
+                  act(function(){return api("/api/app/clock",{enabled:true,font:S.font});},function(d){return +d.clock.font===S.font;},"فونت عوض شد ✅");
+                }else render();
+              },
+              afkSw:function(){
+                var want=!S.d.afk;
+                var text=$("afkText").value.trim()||"الان در دسترس نیستم";
+                act(function(){return api("/api/app/afk",{enabled:want,text:text});},function(d){return !!d.afk===want;},want?"منشی روشن شد ✅":"منشی خاموش شد ✅");
+              },
+              feat:function(k){
+                var want=!featOn(S.d,k);
+                act(function(){return api("/api/app/feature",{feature:k});},function(d){return featOn(d,k)===want;},"انجام شد ✅");
+              },
+              addTask:function(){
+                var name=$("aName").value.trim(),text=$("aText").value.trim(),chat=$("aChat").value.trim();
+                if(!name||!text||!chat){toast("اسم، متن و گروه رو کامل بنویس");return;}
+                act(function(){return api("/api/app/auto",{action:"set",name:name,text:text,every:Number($("aEvery").value||600),chat:chat,enabled:true});},
+                  function(d){var t=(d.tasks||{})[name.toLowerCase()];return !!(t&&t.enabled);},"کار ذخیره و روشن شد ✅");
+                ["aName","aText","aChat"].forEach(function(i){$(i).value="";});
+              },
+              taskTog:function(n){
+                var want=!S.d.tasks[n].enabled;
+                act(function(){return api("/api/app/auto",{action:"toggle",name:n,enabled:want});},function(d){return !!(d.tasks[n]&&d.tasks[n].enabled)===want;},"انجام شد ✅");
+              },
+              taskDel:function(n){
+                if(!confirm("کار «"+n+"» حذف بشه؟"))return;
+                act(function(){return api("/api/app/auto",{action:"del",name:n});},function(d){return !(d.tasks&&d.tasks[n]);},"حذف شد");
+              }
+            };
+            document.addEventListener("click",function(e){
+              var el=e.target.closest("[data-act]");if(!el||el.disabled)return;
+              var f=ACTS[el.getAttribute("data-act")];if(f)f(el.getAttribute("data-arg"));
+            });
+
+            /* ---------- tabs (دکمه برگشت اندروید هم کار می‌کنه) ---------- */
+            var TABS=["home","ctrl","auto","acc"];
+            function showTab(n){
+              TABS.forEach(function(t){$("t-"+t).classList.toggle("hide",t!==n);});
+              var bs=document.querySelectorAll("nav button");
+              for(var i=0;i<bs.length;i++)bs[i].classList.toggle("on",bs[i].getAttribute("data-arg")===n);
+              window.scrollTo(0,0);
+            }
+            function tab(n){showTab(n);try{history.pushState({t:n},"");}catch(e){}}
+            window.addEventListener("popstate",function(e){showTab((e.state&&e.state.t)||"home");});
+
+            (function init(){
+              if(HAS_BAKED){S.server=BAKED;}else{$("srvBox").classList.remove("hide");$("srv").value=store("srv");}
+              $("key").value=store("key");
+              if($("key").value&&(HAS_BAKED||$("srv").value))login();
+            })();
+            </script>
+            </body>
+            </html>
+            EOF_FILE
+
+      - name: Set server address
+        run: |
+          case "$SERVER_URL" in *PUT-YOUR*) echo "اول آدرس Railway رو بالای فایل عوض کن (SERVER_URL)"; exit 1;; esac
+          sed -i "s|__SERVER_URL__|$SERVER_URL|" app/src/main/assets/index.html
+          grep -q "__SERVER_URL__" app/src/main/assets/index.html && exit 1 || true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk VoltNet.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VoltNet-APK
+          path: VoltNet.apk
+
+      - name: Publish release (direct download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "apk-${{ github.run_number }}" VoltNet.apk --repo "${{ github.repository }}" --title "VoltNet APK #${{ github.run_number }}" --notes "Debug build"
